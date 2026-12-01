@@ -25,9 +25,4 @@ public class AnsattTjeneste {
         return brukerKlient.brukerProfil(trimmed);
     }
 
-    public Optional<BrukerProfil> refreshBrukerProfil(String ident) {
-        var trimmed = ident.trim().toUpperCase();
-        return brukerKlient.refreshAnsattInfoForIdent(trimmed);
-    }
-
 }

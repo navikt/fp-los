@@ -85,7 +85,7 @@ public class AvdelingslederSaksbehandlerTjeneste {
 
     public Saksbehandler oppdaterSaksbehandler(String ident) {
         var saksbehandler = organisasjonRepository.hentSaksbehandler(ident);
-        var ansattProfil = ansattTjeneste.refreshBrukerProfil(ident);
+        var ansattProfil = ansattTjeneste.hentBrukerProfil(ident);
         saksbehandler.setNavn(ansattProfil.map(BrukerProfil::navn).orElse(null));
         saksbehandler.setAnsattVedEnhet(ansattProfil.map(BrukerProfil::ansattAvdeling).orElse(null));
         organisasjonRepository.persistFlush(saksbehandler);
