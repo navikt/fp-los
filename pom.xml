@@ -18,7 +18,7 @@
         <sonar.projectKey>navikt_fp-los</sonar.projectKey>
 
         <fp-kontrakter.version>9.4.41</fp-kontrakter.version>
-        <felles.version>7.10.1</felles.version>
+        <felles.version>7.10.2</felles.version>
         <prosesstask.version>5.4.1</prosesstask.version>
     </properties>
 
