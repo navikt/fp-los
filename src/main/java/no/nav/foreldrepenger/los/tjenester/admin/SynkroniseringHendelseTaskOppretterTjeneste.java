@@ -44,9 +44,8 @@ public class SynkroniseringHendelseTaskOppretterTjeneste {
 
         LOG.info("Oppretter tasker for synkronisering av {} hendelser", behandlinger.size());
         var gruppe = new ProsessTaskGruppe();
-        var gruppeNavn = BehandlingHendelseTask.class.getSimpleName() + System.currentTimeMillis();
         for (var behandling : behandlinger) {
-            opprettSynkroniseringTask(gruppe, behandling, callId, gruppeNavn);
+            opprettSynkroniseringTask(gruppe, behandling, callId);
         }
         prosessTaskTjeneste.lagre(gruppe);
         return behandlinger.size();
@@ -55,12 +54,11 @@ public class SynkroniseringHendelseTaskOppretterTjeneste {
     public record KildeBehandlingId(Kildesystem kildesystem, BehandlingId behandlingId) {
     }
 
-    private void opprettSynkroniseringTask(ProsessTaskGruppe gruppe, KildeBehandlingId kildeBehandlingId, String callId, String gruppeNavn) {
+    private void opprettSynkroniseringTask(ProsessTaskGruppe gruppe, KildeBehandlingId kildeBehandlingId, String callId) {
         var prosessTaskData = ProsessTaskData.forProsessTask(BehandlingHendelseTask.class);
-        prosessTaskData.setGruppe(gruppeNavn);
         prosessTaskData.setCallId(callId + kildeBehandlingId.behandlingId.toString());
         prosessTaskData.setPrioritet(4);
-        prosessTaskData.setBehandlingUUid(kildeBehandlingId.behandlingId.getValue());
+        prosessTaskData.setBehandlingUuid(kildeBehandlingId.behandlingId.getValue());
         prosessTaskData.setProperty(BehandlingHendelseTask.KILDE, kildeBehandlingId.kildesystem.name());
         gruppe.addNesteSekvensiell(prosessTaskData);
     }

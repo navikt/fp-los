@@ -2,9 +2,6 @@ package no.nav.foreldrepenger.los.felles.prosesstask;
 
 import java.time.LocalDateTime;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import no.nav.foreldrepenger.los.hendelse.behandlinghendelse.MottattHendelseRepository;
@@ -17,8 +14,6 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
 @ProsessTask(value = "vedlikehold.tasks.slettgamle", cronExpression = "0 30 1 * * *", maxFailedRuns = 1)
 public class SlettGamleTasksBatchTask implements ProsessTaskHandler {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SlettGamleTasksBatchTask.class);
-
     private final ProsessTaskTjeneste prosessTaskTjeneste;
     private final MottattHendelseRepository hendelseRepository;
 
@@ -30,8 +25,7 @@ public class SlettGamleTasksBatchTask implements ProsessTaskHandler {
 
     @Override
     public void doTask(ProsessTaskData prosessTaskData) {
-        var slettet = prosessTaskTjeneste.slettFerdigeEldreEnn(LocalDateTime.now().minusWeeks(4));
-        LOG.info("Slettet {} tasks som er over 4 uker gamle.", slettet);
+        prosessTaskTjeneste.slettFerdigeEldreEnn(LocalDateTime.now().minusWeeks(4));
         hendelseRepository.slettMånedsGamle();
     }
 }
