@@ -172,7 +172,7 @@ public class AdminRestTjeneste {
     }
 
     private void startScheduledTask(TaskType taskType, LocalDateTime start) {
-        var eksisterende = !prosessTaskTjeneste.finnAktive(taskType, ProsessTaskStatus.KLAR).isEmpty();
+        var eksisterende = !prosessTaskTjeneste.finnAktiveForTaskType(taskType, ProsessTaskStatus.KLAR).isEmpty();
         if (!eksisterende) {
             var taskData = ProsessTaskData.forTaskType(taskType);
             taskData.setNesteKjøringEtter(start);
