@@ -31,7 +31,10 @@ public class HentStatistikkForAlleKøerTask implements ProsessTaskHandler {
         for (var kø : alleKøer) {
             var task = ProsessTaskData.forProsessTask(HentStatistikkForKøTask.class);
             task.setProperty(HentStatistikkForKøTask.OPPGAVE_FILTER_ID, kø.getId().toString());
-            gruppe.addNesteSekvensiell(task); // Kunne vært parallell, men med ca 100 tasks så kan det bli litt å ta unna og gi glitches.
+            // Var "parallell" før men gjort i en løkke ble resultatet lik sekvensiell.
+            // For ekte parallell, samle tasks i en List og legg til listen med addNesteParallell utenfor for-løkken.
+            // Bør da se på task-prioritet og vurdere at 100-150 køer samples (hindrer andre tasks, selv om disse er raske)
+            gruppe.addNesteSekvensiell(task);
         }
         prosessTaskTjeneste.lagre(gruppe);
     }
