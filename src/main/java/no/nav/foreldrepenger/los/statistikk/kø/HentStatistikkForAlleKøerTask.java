@@ -1,8 +1,5 @@
 package no.nav.foreldrepenger.los.statistikk.kø;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTask;
@@ -31,15 +28,11 @@ public class HentStatistikkForAlleKøerTask implements ProsessTaskHandler {
             return;
         }
         var gruppe = new ProsessTaskGruppe();
-        List<ProsessTaskData> tasks = new ArrayList<>();
         for (var kø : alleKøer) {
             var task = ProsessTaskData.forProsessTask(HentStatistikkForKøTask.class);
             task.setProperty(HentStatistikkForKøTask.OPPGAVE_FILTER_ID, kø.getId().toString());
-            tasks.add(task);
+            gruppe.addNesteSekvensiell(task); // Kunne vært parallell, men med ca 100 tasks så kan det bli litt å ta unna og gi glitches.
         }
-        if (!tasks.isEmpty()) {
-            gruppe.addNesteParallell(tasks);
-            prosessTaskTjeneste.lagre(gruppe);
-        }
+        prosessTaskTjeneste.lagre(gruppe);
     }
 }
