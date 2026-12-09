@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
+import no.nav.foreldrepenger.los.aktivitet.AktivitetTjeneste;
 import no.nav.foreldrepenger.los.beskyttelsesbehov.Beskyttelsesbehov;
 import no.nav.foreldrepenger.los.domene.typer.BehandlingId;
 import no.nav.foreldrepenger.los.domene.typer.Fagsystem;
@@ -38,16 +39,19 @@ public class BehandlingHendelseTjeneste {
     private final OppgaveRepository oppgaveRepository;
     private final ReservasjonRepository reservasjonRepository;
     private final Beskyttelsesbehov beskyttelsesbehov;
+    private final AktivitetTjeneste aktivitetTjeneste;
 
     @Inject
     BehandlingHendelseTjeneste(BehandlingTjeneste behandlingTjeneste,
                                OppgaveRepository oppgaveRepository,
                                ReservasjonRepository reservasjonRepository,
-                               Beskyttelsesbehov beskyttelsesbehov) {
+                               Beskyttelsesbehov beskyttelsesbehov,
+                               AktivitetTjeneste aktivitetTjeneste) {
         this.behandlingTjeneste = behandlingTjeneste;
         this.oppgaveRepository = oppgaveRepository;
         this.reservasjonRepository = reservasjonRepository;
         this.beskyttelsesbehov = beskyttelsesbehov;
+        this.aktivitetTjeneste = aktivitetTjeneste;
     }
 
     public void lagreBehandlingOppdaterOppgaver(LosBehandlingDto dto, LosFagsakEgenskaperDto egenskaperDto, Fagsystem kilde) {
@@ -64,6 +68,16 @@ public class BehandlingHendelseTjeneste {
         var sammeAktiveAksjonspunkt = Objects.equals(eksisterendeBehandling.map(Behandling::getAktiveAksjonspunkt).orElse(null), mapAktiveAksjonspunkt(
             dto));
         var reservasjonskandidat = ReservasjonUtleder.erReservasjonskandidat(oppgaveGrunnlag, eksisterendeBehandling);
+
+        // Før lagring: lagreBehandling oppdaterer den eksisterende entiteten med ny tilstand
+        var forrigeTilstand = eksisterendeBehandling.map(Behandling::getBehandlingTilstand);
+        var nyTilstand = BehandlingTjeneste.mapBehandlingTilstand(dto, kilde);
+        var reservertAv = eksisterendeOppgave.map(Oppgave::getId)
+            .flatMap(oppgaveRepository::hentReservasjon)
+            .filter(Reservasjon::erAktiv)
+            .map(Reservasjon::getReservertAv)
+            .orElse(null);
+        aktivitetTjeneste.registrerOverganger(dto, kilde, forrigeTilstand, nyTilstand, reservertAv);
 
         behandlingTjeneste.lagreBehandling(dto, kilde, eksisterendeBehandling, kriterier);
 

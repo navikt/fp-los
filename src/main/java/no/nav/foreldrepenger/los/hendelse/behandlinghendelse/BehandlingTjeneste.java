@@ -94,7 +94,7 @@ public class BehandlingTjeneste {
             && dto.avsluttetTidspunkt() != null && dto.avsluttetTidspunkt().isBefore(LocalDateTime.now().minus(BEHOLD_HELE_MÅNEDER).withDayOfMonth(1));
     }
 
-    private BehandlingTilstand mapBehandlingTilstand(LosBehandlingDto dto, Fagsystem kildeSystem) {
+    static BehandlingTilstand mapBehandlingTilstand(LosBehandlingDto dto, Fagsystem kildeSystem) {
         return switch (dto.behandlingsstatus()) {
             case OPPRETTET, UTREDES -> utledFraAksjonspunkt(dto, kildeSystem);
             case FATTER_VEDTAK -> BehandlingTilstand.BESLUTTER;
@@ -120,7 +120,7 @@ public class BehandlingTjeneste {
             .orElse(null);
     }
 
-    private BehandlingTilstand utledFraAksjonspunkt(LosBehandlingDto dto, Fagsystem kildeSystem) {
+    private static BehandlingTilstand utledFraAksjonspunkt(LosBehandlingDto dto, Fagsystem kildeSystem) {
         if (dto.aksjonspunkt() == null || dto.aksjonspunkt().isEmpty()) {
             return BehandlingTilstand.INGEN;
         }
