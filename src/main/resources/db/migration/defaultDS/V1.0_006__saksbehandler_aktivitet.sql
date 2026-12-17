@@ -18,7 +18,8 @@ CREATE TABLE saksbehandler_aktivitet (
     endret_tid TIMESTAMP(3)
 );
 
-CREATE INDEX idx_sb_aktivitet_tidspunkt ON saksbehandler_aktivitet (tidspunkt);
+CREATE INDEX idx_sb_aktivitet_sbh_tid ON saksbehandler_aktivitet (saksbehandler_ident, tidspunkt);
+CREATE INDEX idx_sb_aktivitet_besl_tid ON saksbehandler_aktivitet (beslutter_ident, tidspunkt);
 
 COMMENT ON TABLE saksbehandler_aktivitet IS 'Overganger i behandlinger utført av saksbehandler eller beslutter';
 COMMENT ON COLUMN saksbehandler_aktivitet.behandling_id IS 'Behandlingens uuid i kildesystemet';
