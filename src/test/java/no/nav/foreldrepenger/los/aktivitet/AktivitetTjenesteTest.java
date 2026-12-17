@@ -54,15 +54,52 @@ class AktivitetTjenesteTest {
     @Test
     void avslutning_fra_systemvent_gir_ingen_aktivitet() {
         var resultat = AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.VENT_SØKNAD), BehandlingTilstand.AVSLUTTET,
-            dto(SAKSBEHANDLER, null), null);
+            dto(SAKSBEHANDLER, null, UTFØRT_5015), null);
         assertThat(resultat).isEmpty();
     }
 
     @Test
     void avslutning_fra_vent_manuell_gir_ferdig_uten_totrinn() {
         var resultat = AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.VENT_MANUELL), BehandlingTilstand.AVSLUTTET,
-            dto(SAKSBEHANDLER, null), null);
+            dto(SAKSBEHANDLER, null, UTFØRT_5015), null);
         assertThat(resultat).contains(new AktivitetTjeneste.Aktivitet(AktivitetType.FERDIG_UTEN_TOTRINN, SAKSBEHANDLER, null));
+    }
+
+    @Test
+    void foreslå_vedtak_manuelt_og_tilbakekreving_gir_ferdig_uten_totrinn() {
+        var manuelt = new LosAksjonspunktDto("5028", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.UTFØRT, null);
+        var tilbakekreving = new LosAksjonspunktDto("5004", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.UTFØRT, null);
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.AKSJONSPUNKT), BehandlingTilstand.AVSLUTTET,
+            dto(SAKSBEHANDLER, null, manuelt), null)).map(AktivitetTjeneste.Aktivitet::type).contains(AktivitetType.FERDIG_UTEN_TOTRINN);
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.AKSJONSPUNKT), BehandlingTilstand.AVSLUTTET,
+            dto(Kildesystem.FPTILBAKE, Behandlingsstatus.AVSLUTTET, SAKSBEHANDLER, null, tilbakekreving), null))
+            .map(AktivitetTjeneste.Aktivitet::type).contains(AktivitetType.FERDIG_UTEN_TOTRINN);
+    }
+
+    @Test
+    void foreldelse_i_tilbakekreving_er_ikke_foreslå_vedtak() {
+        var foreldelse = new LosAksjonspunktDto("5003", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.UTFØRT, null);
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.AKSJONSPUNKT), BehandlingTilstand.AVSLUTTET,
+            dto(Kildesystem.FPTILBAKE, Behandlingsstatus.AVSLUTTET, SAKSBEHANDLER, null, foreldelse), null)).isEmpty();
+    }
+
+    @Test
+    void vurdering_før_vedtak_uten_foreslå_vedtak_gir_ferdig_uten_totrinn() {
+        // Uten andre utførte aksjonspunkt oppretter ikke fp-sak 5028, og bekreftelse av 5033 fører rett til vedtak
+        var annenYtelse = new LosAksjonspunktDto("5033", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.UTFØRT, null);
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.AKSJONSPUNKT), BehandlingTilstand.AVSLUTTET,
+            dto(SAKSBEHANDLER, null, annenYtelse), null)).map(AktivitetTjeneste.Aktivitet::type).contains(AktivitetType.FERDIG_UTEN_TOTRINN);
+    }
+
+    @Test
+    void henleggelse_eller_automatisk_vedtak_uten_utført_foreslå_vedtak_gir_ingen_aktivitet() {
+        // Henleggelse setter åpne aksjonspunkter til avbrutt
+        var avbrutt5015 = new LosAksjonspunktDto("5015", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.AVBRUTT, null);
+        var utførtAnnet = new LosAksjonspunktDto("5058", Aksjonspunkttype.AKSJONSPUNKT, Aksjonspunktstatus.UTFØRT, null);
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.AKSJONSPUNKT), BehandlingTilstand.AVSLUTTET,
+            dto(SAKSBEHANDLER, null, utførtAnnet, avbrutt5015), null)).isEmpty();
+        assertThat(AktivitetTjeneste.fraOvergang(Optional.of(BehandlingTilstand.VENT_MANUELL), BehandlingTilstand.AVSLUTTET,
+            dto(SAKSBEHANDLER, null), null)).isEmpty();
     }
 
     @Test
@@ -151,7 +188,12 @@ class AktivitetTjenesteTest {
     }
 
     private static LosBehandlingDto dto(Behandlingsstatus status, String saksbehandler, String beslutter, LosAksjonspunktDto... aksjonspunkt) {
-        return new LosBehandlingDto(UUID.randomUUID(), Kildesystem.FPSAK, "42", Ytelse.FORELDREPENGER, new AktørId("1234567890123"),
+        return dto(Kildesystem.FPSAK, status, saksbehandler, beslutter, aksjonspunkt);
+    }
+
+    private static LosBehandlingDto dto(Kildesystem kilde, Behandlingsstatus status, String saksbehandler, String beslutter,
+                                        LosAksjonspunktDto... aksjonspunkt) {
+        return new LosBehandlingDto(UUID.randomUUID(), kilde, "42", Ytelse.FORELDREPENGER, new AktørId("1234567890123"),
             Behandlingstype.FØRSTEGANGS, status, LocalDateTime.now(), null, "4867",
             LocalDate.now(), saksbehandler, List.of(aksjonspunkt), List.of(), false, false, List.of(), null, List.of(), null, beslutter);
     }

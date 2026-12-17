@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,18 +18,23 @@ import no.nav.foreldrepenger.los.organisasjon.OrganisasjonRepository;
 import no.nav.foreldrepenger.los.organisasjon.Saksbehandler;
 import no.nav.vedtak.hendelser.behandling.Aksjonspunktstatus;
 import no.nav.vedtak.hendelser.behandling.Aksjonspunkttype;
+import no.nav.vedtak.hendelser.behandling.Kildesystem;
 import no.nav.vedtak.hendelser.behandling.los.LosBehandlingDto;
 
 /**
- * Registrerer saksbehandleraktivitet ut fra overgangen mellom lagret tilstand (før hendelsen) og ny tilstand
- * En overgang gir høyst én aktivitet.
- * Kjent svakhet: mangler signal på henleggelse. Ved manuell henleggelse fra aksjonspunkt vil det telles som ferdig uten totrinn.
+ * Registrerer saksbehandleraktivitet. En overgang gir høyst én aktivitet.
+ * Ferdig uten totrinn krever utført foreslå vedtak. Henleggelse og automatisk vedtak telles derfor ikke.
  */
 @ApplicationScoped
 public class AktivitetTjeneste {
 
     private static final String UKJENT_ENHET = "9999";
     private static final Pattern NAV_IDENT = Pattern.compile("^[A-Z]\\d{6}$");
+    // fp-sak: 5015 (totrinn) og 5028 (entrinn) foreslå vedtak. 5003, 5033, 5034 og 5055 er entrinns vurderinger i foreslå vedtak-steget.
+    // Når fp-sak ikke oppretter 5015/5028, er bekreftelsen av disse saksbehandlerens vedtaksbeslutning.
+    // fptilbake: 5004 foreslå vedtak (5003 er foreldelse der).
+    private static final Set<String> FORESLÅ_VEDTAK_FPSAK = Set.of("5015", "5028", "5003", "5033", "5034", "5055");
+    private static final Set<String> FORESLÅ_VEDTAK_FPTILBAKE = Set.of("5004");
 
     private AktivitetRepository aktivitetRepository;
     private OrganisasjonRepository organisasjonRepository;
@@ -78,7 +85,7 @@ public class AktivitetTjeneste {
             if (harBeslutterAksjonspunktMedStatus(dto, Aksjonspunktstatus.UTFØRT)) {
                 return Optional.of(AktivitetType.GODKJENT_AV_BESLUTTER);
             }
-            return venterPåSystemet(forrige) ? Optional.empty() : Optional.of(AktivitetType.FERDIG_UTEN_TOTRINN);
+            return !venterPåSystemet(forrige) && harUtførtForeslåVedtak(dto) ? Optional.of(AktivitetType.FERDIG_UTEN_TOTRINN) : Optional.empty();
         }
         if (forrige == BehandlingTilstand.BESLUTTER && harBeslutterAksjonspunktMedStatus(dto, Aksjonspunktstatus.AVBRUTT)) {
             return Optional.of(AktivitetType.RETURNERT);
@@ -95,8 +102,16 @@ public class AktivitetTjeneste {
     }
 
     private static boolean harBeslutterAksjonspunktMedStatus(LosBehandlingDto dto, Aksjonspunktstatus status) {
-        return Optional.ofNullable(dto.aksjonspunkt()).orElseGet(List::of).stream()
-            .anyMatch(a -> a.type() == Aksjonspunkttype.BESLUTTER && a.status() == status);
+        return aksjonspunkter(dto).anyMatch(a -> a.type() == Aksjonspunkttype.BESLUTTER && a.status() == status);
+    }
+
+    private static boolean harUtførtForeslåVedtak(LosBehandlingDto dto) {
+        var koder = dto.kildesystem() == Kildesystem.FPTILBAKE ? FORESLÅ_VEDTAK_FPTILBAKE : FORESLÅ_VEDTAK_FPSAK;
+        return aksjonspunkter(dto).anyMatch(a -> koder.contains(a.definisjon()) && a.status() == Aksjonspunktstatus.UTFØRT);
+    }
+
+    private static Stream<LosBehandlingDto.LosAksjonspunktDto> aksjonspunkter(LosBehandlingDto dto) {
+        return Optional.ofNullable(dto.aksjonspunkt()).orElseGet(List::of).stream();
     }
 
     private static String navIdent(String ident) {
