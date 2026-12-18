@@ -44,6 +44,9 @@ public class SlettUtdaterteTask implements ProsessTaskHandler {
         LOG.info("LOS vedlikehold: Slettet {} utdaterte behandlinger", slettetBehandlingerAntall);
 
         slettEldreUtløptStatistikk(før);
+
+        var slettetAktiviteterAntall = slettEldreSaksbehandlerAktivitet(før);
+        LOG.info("LOS vedlikehold: Slettet {} saksbehandleraktiviteter", slettetAktiviteterAntall);
         entityManager.flush();
     }
 
@@ -76,6 +79,12 @@ public class SlettUtdaterteTask implements ProsessTaskHandler {
                 " AND b.id NOT IN (select behandling.id from Oppgave)")
             .setParameter(FØR, før)
             .setParameter("avsluttet", BehandlingTilstand.AVSLUTTET)
+            .executeUpdate();
+    }
+
+    private int slettEldreSaksbehandlerAktivitet(LocalDateTime før) {
+        return entityManager.createQuery("delete from SaksbehandlerAktivitet where tidspunkt < :foer")
+            .setParameter(FØR, før)
             .executeUpdate();
     }
 

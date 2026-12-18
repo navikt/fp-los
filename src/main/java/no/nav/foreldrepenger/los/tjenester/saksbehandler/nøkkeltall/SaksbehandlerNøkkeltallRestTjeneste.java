@@ -15,6 +15,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import no.nav.foreldrepenger.los.aktivitet.MinAktivitetDto;
+import no.nav.foreldrepenger.los.aktivitet.MinAktivitetTjeneste;
 import no.nav.foreldrepenger.los.statistikk.KøStatistikkDto;
 import no.nav.foreldrepenger.los.statistikk.StatistikkRepository;
 import no.nav.foreldrepenger.los.tjenester.felles.dto.SakslisteIdDto;
@@ -29,14 +31,16 @@ import no.nav.vedtak.sikkerhet.abac.beskyttet.ResourceType;
 public class SaksbehandlerNøkkeltallRestTjeneste {
 
     private StatistikkRepository statistikkRepository;
+    private MinAktivitetTjeneste minAktivitetTjeneste;
 
     public SaksbehandlerNøkkeltallRestTjeneste() {
         // For Rest-CDI
     }
 
     @Inject
-    public SaksbehandlerNøkkeltallRestTjeneste(StatistikkRepository statistikkRepository) {
+    public SaksbehandlerNøkkeltallRestTjeneste(StatistikkRepository statistikkRepository, MinAktivitetTjeneste minAktivitetTjeneste) {
         this.statistikkRepository = statistikkRepository;
+        this.minAktivitetTjeneste = minAktivitetTjeneste;
     }
 
     @GET
@@ -48,6 +52,14 @@ public class SaksbehandlerNøkkeltallRestTjeneste {
                 .map(no.nav.foreldrepenger.los.tjenester.avdelingsleder.nøkkeltall.NøkkeltallRestTjeneste::tilDto)
                 .sorted(Comparator.comparing(KøStatistikkDto::tidspunkt))
                 .toList();
+    }
+
+    @GET
+    @Path("/min-aktivitet")
+    @Operation(description = "Hent dagens aktivitet for innlogget saksbehandler")
+    @BeskyttetRessurs(actionType = ActionType.READ, resourceType = ResourceType.FAGSAK, sporingslogg = false)
+    public MinAktivitetDto minAktivitet() {
+        return minAktivitetTjeneste.hentForInnloggetBruker();
     }
 
 }
